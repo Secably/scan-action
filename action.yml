@@ -1,0 +1,89 @@
+name: 'Secably Website Security Scan'
+description: 'Scan a website or host with Secably (web, TLS and DNS findings) and fail the job on critical or high severity issues.'
+author: 'Secably (BuildTM LLC)'
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  api-key:
+    description: 'Secably API key. Store it as a repository secret, e.g. secrets.SECABLY_API_KEY.'
+    required: true
+  target:
+    description: 'URL or host to scan, e.g. "https://staging.example.com" or "example.com". Scan only assets you own or are allowed to test.'
+    required: true
+  scan-type:
+    description: 'Scan type: "website" (web, TLS and DNS checks) or "port" (TCP port scan).'
+    required: false
+    default: 'website'
+  deep:
+    description: 'Set to "true" for the full active website scan (crawl plus OWASP Top 10 tests, paid plans). Default is the quick passive scan.'
+    required: false
+    default: 'false'
+  fail-on:
+    description: 'Fail the job if any finding is at or above this severity: critical, high, medium, low, or none to only report.'
+    required: false
+    default: 'high'
+  timeout:
+    description: 'Maximum seconds to wait for the scan to finish.'
+    required: false
+    default: '600'
+  summary:
+    description: 'Write a findings table to the job summary ("true" or "false").'
+    required: false
+    default: 'true'
+  report-path:
+    description: 'Where to write the full JSON scan result.'
+    required: false
+    default: 'secably-report.json'
+  api-url:
+    description: 'Secably API base URL.'
+    required: false
+    default: 'https://secably.com'
+
+outputs:
+  scan-id:
+    description: 'Secably scan ID.'
+    value: ${{ steps.scan.outputs.scan-id }}
+  status:
+    description: '"passed", "failed" (severity gate) or "error".'
+    value: ${{ steps.scan.outputs.status }}
+  total:
+    description: 'Total number of findings.'
+    value: ${{ steps.scan.outputs.total }}
+  critical:
+    description: 'Number of critical findings.'
+    value: ${{ steps.scan.outputs.critical }}
+  high:
+    description: 'Number of high findings.'
+    value: ${{ steps.scan.outputs.high }}
+  medium:
+    description: 'Number of medium findings.'
+    value: ${{ steps.scan.outputs.medium }}
+  low:
+    description: 'Number of low findings.'
+    value: ${{ steps.scan.outputs.low }}
+  report-path:
+    description: 'Path to the JSON report.'
+    value: ${{ steps.scan.outputs.report-path }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run Secably scan
+      id: scan
+      shell: bash
+      env:
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_SCAN_TYPE: ${{ inputs.scan-type }}
+        INPUT_DEEP: ${{ inputs.deep }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_REPORT_PATH: ${{ inputs.report-path }}
+        INPUT_API_URL: ${{ inputs.api-url }}
+      run: |
+        PY="$(command -v python3 || command -v python)"
+        "$PY" "${{ github.action_path }}/scripts/secably_scan.py"

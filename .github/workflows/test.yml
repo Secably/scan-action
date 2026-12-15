@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v || python -m unittest discover -s tests -v
+        shell: bash
+
+  action-metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate action.yml
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import yaml
+          a = yaml.safe_load(open("action.yml"))
+          assert a["name"] and a["description"] and len(a["description"]) <= 125
+          assert a["branding"]["icon"] and a["branding"]["color"]
+          assert a["runs"]["using"] == "composite"
+          print("action.yml OK")
+          PY
+
+  self-test:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      SECABLY_API_KEY: ${{ secrets.SECABLY_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip without key
+        if: env.SECABLY_API_KEY == ''
+        run: echo "SECABLY_API_KEY secret not set, live self-test skipped."
+      - name: Live scan
+        if: env.SECABLY_API_KEY != ''
+        uses: ./
+        with:
+          api-key: ${{ secrets.SECABLY_API_KEY }}
+          target: https://secably.com
+          fail-on: none
